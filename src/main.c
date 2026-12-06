@@ -120,6 +120,11 @@ extern void tusb_hal_nrf_power_event(uint32_t event);
 #define BOOTLOADER_VERSION_REGISTER     NRF_TIMER2->CC[0]
 #define DFU_SERIAL_STARTUP_INTERVAL     1000
 
+// How long DFU entered at the application's request waits for USB to enumerate before returning to the app
+#ifndef DFU_APP_REQUEST_TIMEOUT_MS
+#define DFU_APP_REQUEST_TIMEOUT_MS      15000
+#endif
+
 // Allow for using reset button essentially to swap between application and bootloader.
 // This is controlled by a flag in the app and is the behavior of CPX and all Arcade boards when using MakeCode.
 // DFU_DBL_RESET magic is used to determined which mode is entered
@@ -308,8 +313,10 @@ static void check_dfu_mode(void) {
 
     // Initiate an update of the firmware.
     if (APP_ASKS_FOR_SINGLE_TAP_RESET() || uf2_dfu || serial_only_dfu) {
-      // If USB is not enumerated in 3s (eg. because we're running on battery), we restart into app.
-      bootloader_dfu_start(_ota_dfu, 3000, true);
+      // If USB is not enumerated in time (eg. because we're running on battery), we restart into app.
+      // Upstream waits 3 s, which a Mac behind a USB-C dock regularly misses: the app's 1200-baud touch
+      // (or enterUf2Dfu()) then lands back in the app instead of the bootloader.
+      bootloader_dfu_start(_ota_dfu, DFU_APP_REQUEST_TIMEOUT_MS, true);
     } else {
       // No timeout if bootloader requires user action (double-reset).
       bootloader_dfu_start(_ota_dfu, 0, false);

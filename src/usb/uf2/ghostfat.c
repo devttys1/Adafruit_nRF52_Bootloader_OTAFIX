@@ -117,7 +117,8 @@ STATIC_ASSERT(FAT_ENTRIES_PER_SECTOR                       ==       256); // FAT
 #define STR0(x) #x
 #define STR(x) STR0(x)
 
-char infoUf2File[128*3] =
+// 504: room for a board_info_append() line, still < one 512-byte sector
+char infoUf2File[504] =
     "UF2 Bootloader " UF2_VERSION "\r\n"
     "Model: " UF2_PRODUCT_NAME "\r\n"
     "Board-ID: " UF2_BOARD_ID "\r\n"
@@ -243,6 +244,9 @@ static inline bool in_uicr_space(uint32_t addr)
 //
 //--------------------------------------------------------------------+
 
+// Board-specific diagnostic line(s) for INFO_UF2.TXT (e.g. BQ25798 status)
+void __attribute__((weak)) board_info_append(char* buf, uint32_t bufsize) { (void) buf; (void) bufsize; }
+
 void uf2_init(void)
 {
   strcat(infoUf2File, "SoftDevice: ");
@@ -279,6 +283,8 @@ void uf2_init(void)
   {
     strcat(infoUf2File, "not found\r\n");
   }
+
+  board_info_append(infoUf2File, sizeof(infoUf2File));
 }
 
 /*------------------------------------------------------------------*/
